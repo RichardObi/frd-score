@@ -2103,15 +2103,14 @@ class TestPyradiomicsCompat:
         import SimpleITK as sitk
 
         np.random.seed(42)
-        # 2D image expanded to 3D (single slice) for pyradiomics
-        arr = np.random.randint(0, 256, (1, 64, 64), dtype=np.uint8)
+        arr = np.random.randint(0, 256, (64, 64), dtype=np.uint8)
         mask = np.ones_like(arr, dtype=np.uint8)
 
         img_sitk = sitk.GetImageFromArray(arr.astype(np.float32))
         # Set a non-trivial spacing to avoid degenerate geometry warnings
-        img_sitk.SetSpacing([1.0, 1.0, 1.0])
+        img_sitk.SetSpacing([1.0, 1.0])
         mask_sitk = sitk.GetImageFromArray(mask)
-        mask_sitk.SetSpacing([1.0, 1.0, 1.0])
+        mask_sitk.SetSpacing([1.0, 1.0])
 
         extractor = frd.get_feature_extractor(frd_version="v1", image_dim=2)
         result = extractor.execute(img_sitk, mask_sitk)
@@ -2121,6 +2120,9 @@ class TestPyradiomicsCompat:
         assert (
             len(feature_keys) > 100
         ), f"Expected >100 features from v1 extraction, got {len(feature_keys)}"
+        assert any(
+            k.startswith("log-sigma") for k in feature_keys
+        ), "LoG features missing from 2D extraction"
 
     def test_import_guard_message(self):
         """The import guard in frd.py should produce a helpful error message.
