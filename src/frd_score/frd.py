@@ -798,6 +798,9 @@ def process_image_mask_pair(
     image_path, mask_path = image_mask_pair
 
     sitk_image = sitk.ReadImage(str(image_path), outputPixelType=sitk.sitkFloat32)
+    # Treate single 3D slice as 2D image
+    if sitk_image.GetDimension() == 3 and sitk_image.GetDepth() == 1:
+        sitk_image = sitk_image[:, :, 0]
 
     if mask_path is None:
         # Create full-image mask when no mask file is provided
@@ -824,6 +827,9 @@ def process_image_mask_pair(
             )
     else:
         sitk_mask = sitk.ReadImage(str(mask_path))
+        # Treate single 3D slice as 2D image
+        if sitk_mask.GetDimension() == 3 and sitk_mask.GetDepth() == 1:
+            sitk_mask = sitk_mask[:, :, 0]
 
     # Rescale [0, 255] masks to [0, 1]
     if np.max(sitk.GetArrayViewFromImage(sitk_mask)) == 255:
@@ -862,25 +868,6 @@ def process_image_mask_pair(
                 f"Skipping mask with ≤1 segmented voxel (resize_size={resize_size}): {mask_path}"
             )
         return None
-
-    # Ensure 2D images are expanded to 3D (1, H, W) for v1 YAML configs
-    # that require 3D resampledPixelSpacing with force2D=true.
-    # Only for v1 mode — original v0 passes 2D images directly to pyradiomics.
-    img_arr = sitk.GetArrayFromImage(sitk_image)
-    if img_arr.ndim == 2 and frd_version != FRD_VERSION_V0:
-        img_arr_3d = img_arr[np.newaxis, ...]
-        sitk_image_3d = sitk.GetImageFromArray(img_arr_3d)
-        # Preserve original spacing, add z-spacing of 1.0
-        orig_spacing = sitk_image.GetSpacing()
-        sitk_image_3d.SetSpacing((*orig_spacing, 1.0))
-        sitk_image = sitk_image_3d
-
-        mask_arr = sitk.GetArrayFromImage(sitk_mask)
-        if mask_arr.ndim == 2:
-            mask_arr_3d = mask_arr[np.newaxis, ...]
-            sitk_mask_3d = sitk.GetImageFromArray(mask_arr_3d)
-            sitk_mask_3d.SetSpacing((*orig_spacing, 1.0))
-            sitk_mask = sitk_mask_3d
 
     # Run feature extraction
     try:
